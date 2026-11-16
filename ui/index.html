@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PayRail — stablecoin invoicing on QDay Aevum</title>
+<style>
+  :root { --bg:#0d1117; --card:#161b22; --line:#30363d; --txt:#e6edf3; --dim:#8b949e; --acc:#2f81f7; --ok:#3fb950; --warn:#d29922; --bad:#f85149; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--txt); font:16px/1.55 -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width:860px; margin:0 auto; padding:28px 18px 60px; }
+  h1 { font-size:28px; margin:0 0 4px; }
+  h2 { font-size:19px; margin:28px 0 10px; }
+  p.sub { color:var(--dim); margin:0 0 18px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px; margin:14px 0; }
+  label { display:block; font-size:13px; color:var(--dim); margin:10px 0 4px; }
+  input, select { width:100%; padding:10px 12px; border-radius:8px; border:1px solid var(--line); background:#0d1117; color:var(--txt); font-size:15px; }
+  button { background:var(--acc); color:#fff; border:0; border-radius:8px; padding:11px 18px; font-size:15px; cursor:pointer; margin-top:12px; }
+  button.ghost { background:transparent; border:1px solid var(--line); color:var(--txt); }
+  button.danger { background:transparent; border:1px solid var(--bad); color:var(--bad); }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; }
+  .row > * { flex:1; min-width:180px; }
+  .mono { font-family:ui-monospace, Menlo, monospace; font-size:13px; word-break:break-all; }
+  .pill { display:inline-block; padding:2px 9px; border-radius:20px; font-size:12px; font-weight:600; }
+  .open { background:#1f3a1f; color:var(--ok); } .paid { background:#12283f; color:var(--acc); }
+  .cancelled { background:#3a2b12; color:var(--warn); } .expired { background:#3a1a1a; color:var(--bad); }
+  .inv { border-top:1px solid var(--line); padding:12px 0; }
+  .inv:first-child { border-top:0; }
+  #status { min-height:22px; color:var(--dim); font-size:14px; }
+  a { color:var(--acc); }
+  footer { color:var(--dim); font-size:13px; margin-top:30px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>PayRail</h1>
+  <p class="sub">Agent-ready stablecoin invoicing on the QDay Aevum testnet. Merchants issue invoices in <b>tUSD8</b>; anyone pays them in one click; payers can cap what an agent may spend per merchant — and revoke it instantly. No custody, no fees.</p>
+
+  <div class="card">
+    <div class="row">
+      <button id="connectBtn">Connect wallet</button>
+      <button id="networkBtn" class="ghost">Add / switch to Aevum</button>
+    </div>
+    <p id="status">Not connected.</p>
+    <p class="mono" id="account"></p>
+    <p class="mono" id="balances"></p>
+    <p class="mono">PayRail: <span id="railAddr">—</span> · tUSD8: <span id="tokenAddr">—</span></p>
+  </div>
+
+  <h2>Create an invoice</h2>
+  <div class="card">
+    <label>Payee (who gets paid — defaults to your wallet)</label>
+    <input id="payee" placeholder="0x…">
+    <div class="row">
+      <div><label>Amount (tUSD8)</label><input id="amount" type="number" min="0" step="0.01" placeholder="25.00"></div>
+      <div><label>Valid for</label>
+        <select id="expiry">
+          <option value="86400">1 day</option>
+          <option value="604800" selected>7 days</option>
+          <option value="2592000">30 days</option>
+        </select>
+      </div>
+    </div>
+    <label>Memo</label>
+    <input id="memo" placeholder="Invoice #1042 — API credits">
+    <button id="createBtn">Create invoice</button>
+  </div>
+
+  <h2>Spending cap (agent control)</h2>
+  <div class="card">
+    <p style="color:var(--dim);font-size:14px;margin-top:0">Pre-authorise one merchant up to a total amount, so an agent can pay their invoices without a fresh approval each time — never beyond the cap. Revoking is instant.</p>
+    <label>Merchant address</label>
+    <input id="capPayee" placeholder="0x…">
+    <div class="row">
+      <div><label>Cap (tUSD8, 0 = revoke)</label><input id="capAmount" type="number" min="0" step="1" placeholder="50"></div>
+      <div><label>Cap valid for</label>
+        <select id="capExpiry"><option value="0" selected>No expiry</option><option value="86400">1 day</option><option value="604800">7 days</option></select>
+      </div>
+    </div>
+    <div class="row">
+      <button id="capBtn">Set cap</button>
+      <button id="capRevokeBtn" class="danger">Revoke cap</button>
+      <button id="capCheckBtn" class="ghost">Check remaining</button>
+    </div>
+    <p class="mono" id="capInfo"></p>
+  </div>
+
+  <h2>Invoices</h2>
+  <div class="card">
+    <button id="refreshBtn" class="ghost">Refresh list</button>
+    <div id="invoices"><p style="color:var(--dim)">No invoices loaded yet.</p></div>
+  </div>
+
+  <footer>
+    Testnet only — QDay Aevum (chain 44005), tUSD8 has no real value. Source:
+    <a href="https://github.com/KLe518314/aevum-payrail" target="_blank" rel="noopener">github.com/KLe518314/aevum-payrail</a>.
+    Contract code is verified on <a id="explorerLink" href="https://explorer-test.qday.info" target="_blank" rel="noopener">explorer-test.qday.info</a>.
+  </footer>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.13.2/dist/ethers.umd.min.js"></script>
+<script src="./config.js"></script>
+<script>
+const CFG = window.PAYRAIL_CONFIG || {};
+const CHAIN_ID = 44005;
+const TUSD8_ABI = [
+  "function balanceOf(address) view returns (uint256)",
+  "function approve(address,uint256) returns (bool)",
+  "function allowance(address,address) view returns (uint256)",
+  "function decimals() view returns (uint8)"
+];
+const RAIL_ABI = [
+  "function createInvoice(address,uint256,string,uint256) returns (uint256)",
+  "function pay(uint256)",
+  "function cancelInvoice(uint256)",
+  "function getInvoice(uint256) view returns (tuple(uint256 id,address payee,address payer,uint256 amount,string memo,uint256 createdAt,uint256 expiresAt,uint256 paidAt,uint8 status))",
+  "function setSpendCap(address,uint256,uint256)",
+  "function revokeSpendCap(address)",
+  "function remainingCap(address,address) view returns (uint256)",
+  "function invoiceCount() view returns (uint256)",
+  "event InvoiceCreated(uint256 indexed id, address indexed payee, uint256 amount, string memo, uint256 expiresAt)",
+  "event InvoicePaid(uint256 indexed id, address indexed payer, address indexed payee, uint256 amount, uint256 paidAt)",
+  "event InvoiceCancelled(uint256 indexed id, address indexed payee)"
+];
+const $ = (id) => document.getElementById(id);
+const toUnits = (s) => ethers.parseUnits(String(s), 6);
+const fromUnits = (b) => ethers.formatUnits(b, 6);
+let provider, signer, account, rail, token;
+
+function say(m) { $("status").textContent = m; }
+function exTx(h) { return `${CFG.explorer}/tx/${h}`; }
+
+async function ensureNetwork() {
+  const net = await provider.getNetwork();
+  if (Number(net.chainId) !== CHAIN_ID) {
+    await window.ethereum.request({ method: "wallet_addEthereumChain", params: [{
+      chainId: "0xABE5", chainName: "QDay Aevum",
+      rpcUrls: [CFG.rpc || "https://rpc-test.qday.info"],
+      blockExplorerUrls: [CFG.explorer || "https://explorer-test.qday.info"],
+      nativeCurrency: { name: "tQDAY", symbol: "tQDAY", decimals: 18 }
+    }]});
+    provider = new ethers.BrowserProvider(window.ethereum);
+  }
+}
+
+$("connectBtn").onclick = async () => {
+  try {
+    if (!window.ethereum) return say("No wallet found — install MetaMask first.");
+    provider = new ethers.BrowserProvider(window.ethereum);
+    await provider.send("eth_requestAccounts", []);
+    await ensureNetwork();
+    signer = await provider.getSigner();
+    account = await signer.getAddress();
+    rail = new ethers.Contract(CFG.payRail, RAIL_ABI, signer);
+    token = new ethers.Contract(CFG.tusd8, TUSD8_ABI, signer);
+    $("account").textContent = "Connected: " + account;
+    $("railAddr").textContent = CFG.payRail || "not deployed yet";
+    $("tokenAddr").textContent = CFG.tusd8;
+    $("payee").value = account;
+    await refreshBalances(); await refreshInvoices();
+    say("Connected to QDay Aevum (chain 44005).");
+  } catch (e) { say("Connect failed: " + (e.reason || e.message)); }
+};
+
+$("networkBtn").onclick = async () => {
+  try {
+    if (!window.ethereum) return say("No wallet found — install MetaMask first.");
+    provider = new ethers.BrowserProvider(window.ethereum);
+    await ensureNetwork();
+    say("Network set to QDay Aevum.");
+  } catch (e) { say("Network switch failed: " + (e.reason || e.message)); }
+};
+
+async function refreshBalances() {
+  const eth = await provider.getBalance(account);
+  const usd = await token.balanceOf(account);
+  $("balances").textContent = `tQDAY: ${ethers.formatEther(eth)} · tUSD8: ${fromUnits(usd)}`;
+}
+
+$("createBtn").onclick = async () => {
+  try {
+    if (!signer) return say("Connect your wallet first.");
+    const payee = $("payee").value.trim() || account;
+    const amount = toUnits($("amount").value || "0");
+    if (amount === 0n) return say("Enter an amount greater than 0.");
+    say("Creating invoice… confirm in your wallet.");
+    const tx = await rail.createInvoice(payee, amount, $("memo").value.trim(), Number($("expiry").value));
+    say("Invoice tx sent: " + exTx(tx.hash));
+    await tx.wait();
+    say("Invoice created. Tx: " + exTx(tx.hash));
+    await refreshInvoices();
+  } catch (e) { say("Create failed: " + (e.reason || e.message)); }
+};
+
+$("capBtn").onclick = async () => {
+  try {
+    if (!signer) return say("Connect your wallet first.");
+    const payee = $("capPayee").value.trim();
+    const cap = toUnits($("capAmount").value || "0");
+    say("Setting cap… confirm in your wallet.");
+    const tx = await rail.setSpendCap(payee, cap, Number($("capExpiry").value));
+    await tx.wait();
+    $("capInfo").textContent = cap === 0n ? "Cap revoked." : `Cap set: ${fromUnits(cap)} tUSD8 for ${payee}. Tx: ${exTx(tx.hash)}`;
+    say("Cap updated.");
+  } catch (e) { say("Set cap failed: " + (e.reason || e.message)); }
+};
+
+$("capRevokeBtn").onclick = async () => {
+  try {
+    if (!signer) return say("Connect your wallet first.");
+    const tx = await rail.revokeSpendCap($("capPayee").value.trim());
+    await tx.wait();
+    $("capInfo").textContent = "Cap revoked.";
+    say("Cap revoked.");
+  } catch (e) { say("Revoke failed: " + (e.reason || e.message)); }
+};
+
+$("capCheckBtn").onclick = async () => {
+  try {
+    if (!signer) return say("Connect your wallet first.");
+    const r = await rail.remainingCap(account, $("capPayee").value.trim());
+    $("capInfo").textContent = `Remaining cap: ${fromUnits(r)} tUSD8.`;
+  } catch (e) { say("Check failed: " + (e.reason || e.message)); }
+};
+
+async function refreshInvoices() {
+  if (!rail) return;
+  const box = $("invoices");
+  box.innerHTML = "<p style='color:var(--dim)'>Loading…</p>";
+  try {
+    const count = Number(await rail.invoiceCount());
+    if (!count) { box.innerHTML = "<p style='color:var(--dim)'>No invoices yet — create the first one above.</p>"; return; }
+    const from = Math.max(1, count - 19);
+    let html = "";
+    for (let id = count; id >= from; id--) {
+      const inv = await rail.getInvoice(id);
+      const expired = inv.status === 0 && Date.now() / 1000 > Number(inv.expiresAt);
+      const st = inv.status === 1 ? ["paid", "PAID"] : inv.status === 2 ? ["cancelled", "CANCELLED"] : expired ? ["expired", "EXPIRED"] : ["open", "OPEN"];
+      html += `<div class="inv"><div><b>#${inv.id}</b> — ${fromUnits(inv.amount)} tUSD8 <span class="pill ${st[0]}">${st[1]}</span></div>
+        <div style="color:var(--dim);font-size:14px">${inv.memo || "(no memo)"}</div>
+        <div class="mono">payee ${inv.payee}<br>payer ${inv.payer === ethers.ZeroAddress ? "—" : inv.payer}<br>expires ${new Date(Number(inv.expiresAt) * 1000).toLocaleString()}</div>
+        <div class="row" style="margin-top:6px">
+          ${inv.status === 0 && !expired ? `<button data-pay="${inv.id}">Pay ${fromUnits(inv.amount)} tUSD8</button>` : ""}
+          ${inv.status === 0 && account && inv.payee.toLowerCase() === account.toLowerCase() ? `<button data-cancel="${inv.id}" class="ghost">Cancel</button>` : ""}
+          <a href="${CFG.explorer}/address/${CFG.payRail}" target="_blank" rel="noopener" style="align-self:center;font-size:13px">contract ↗</a>
+        </div></div>`;
+    }
+    box.innerHTML = html;
+    box.querySelectorAll("[data-pay]").forEach((b) => b.onclick = () => payInvoice(Number(b.dataset.pay)));
+    box.querySelectorAll("[data-cancel]").forEach((b) => b.onclick = () => cancelInvoice(Number(b.dataset.cancel)));
+  } catch (e) { box.innerHTML = "<p style='color:var(--bad)'>Load failed: " + (e.reason || e.message) + "</p>"; }
+}
+
+async function payInvoice(id) {
+  try {
+    const inv = await rail.getInvoice(id);
+    const allow = await token.allowance(account, CFG.payRail);
+    if (allow < inv.amount) {
+      say(`Approving ${fromUnits(inv.amount)} tUSD8… confirm in your wallet.`);
+      const atx = await token.approve(CFG.payRail, inv.amount);
+      await atx.wait();
+    }
+    say("Paying… confirm in your wallet.");
+    const tx = await rail.pay(id);
+    say("Payment sent: " + exTx(tx.hash));
+    await tx.wait();
+    say(`Paid invoice #${id}. Receipt: ${exTx(tx.hash)}`);
+    await refreshBalances(); await refreshInvoices();
+  } catch (e) { say("Pay failed: " + (e.reason || e.message)); }
+}
+
+async function cancelInvoice(id) {
+  try {
+    const tx = await rail.cancelInvoice(id);
+    await tx.wait();
+    say(`Invoice #${id} cancelled.`);
+    await refreshInvoices();
+  } catch (e) { say("Cancel failed: " + (e.reason || e.message)); }
+}
+
+$("refreshBtn").onclick = refreshInvoices;
+if (CFG.payRail) $("railAddr").textContent = CFG.payRail;
+if (CFG.tusd8) $("tokenAddr").textContent = CFG.tusd8;
+if (CFG.explorer) $("explorerLink").href = CFG.explorer;
+</script>
+</body>
+</html>

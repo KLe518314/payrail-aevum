@@ -1,0 +1,5 @@
+node_modules/
+.deployer.json
+artifacts/
+cache/
+.DS_Store
