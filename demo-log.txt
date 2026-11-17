@@ -1,0 +1,13 @@
+merchant: 0xa4f8E598ac4f51b12Bb845097dEa333701395439
+payer:    0x22aE8f987EBCE0ecb7C2a61661872648B37ebECB
+deployer tUSD8: 1.0
+payer funded with 0.8 tUSD8 (tx 0x971377f8474a81744e18401f00525c8752b2687daaf28a620498a8e540c65cec)
+spend cap set: payer allows merchant up to 0.5 tUSD8 (tx 0x6047b5b7095a2ceebf046af3c4f2100f67b343570de9714a7e640ce9eb519e47)
+invoice #3 created: 0.25 tUSD8, memo "Demo invoice — API credits" (tx 0x2b1f139e83c707119f52a822ad27ca8bf3a687bbe7fc1b364819de9bf9dda836)
+invoice #3 PAID (tx 0xb6359db0238bac9a8b07d70e2edb005d5e83689943bfe2cebf629f2b67118442)
+  explorer: https://explorer-test.qday.info/tx/0xb6359db0238bac9a8b07d70e2edb005d5e83689943bfe2cebf629f2b67118442
+  receipt: id=3 payer=0x22aE8f987EBCE0ecb7C2a61661872648B37ebECB payee=0xa4f8E598ac4f51b12Bb845097dEa333701395439 amount=0.25 tUSD8 paidAt=2026-11-17T06:06:34.000Z
+  merchant tUSD8 now: 0.25
+  payer remaining cap: 0.25 tUSD8
+over-cap payment correctly reverted (CapExceeded(uint256,uint256))
+invoice #4 cancelled by merchant (tx 0x2f7ef411abc7abe5d01258b597f463bef866e1c4a9dfca07e00035366386d0b0)
