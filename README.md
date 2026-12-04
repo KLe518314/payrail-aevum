@@ -39,7 +39,8 @@ payer    ──approve(PayRail, 25 tUSD8) ──pay(invoiceId)──────
 | Explorer | https://explorer-test.qday.info |
 | tUSD8 | `0x456569838f1d43009A91ebA4263147Afd7233483` (6 decimals) |
 | Faucet | https://faucet.qday.info (tQDAY gas + tUSD8) |
-| PayRail | see [`deployments/aevum.json`](deployments/aevum.json) (filled in by deploy) |
+| PayRail | [`0x900c543Ac23DB9Ce34929C9F81cbC0f563692DF9`](https://explorer-test.qday.info/address/0x900c543Ac23DB9Ce34929C9F81cbC0f563692DF9#code) (source verified, Solidity 0.8.20) |
+| Deployment tx | [`0xcb3a0896891399af6f86cf635063230dd772cb8da699d1ef6327d2021e8c4717`](https://explorer-test.qday.info/tx/0xcb3a0896891399af6f86cf635063230dd772cb8da699d1ef6327d2021e8c4717) (2026-11-17; full record in [`deployments/aevum.json`](deployments/aevum.json)) |
 
 ## Run it
 
