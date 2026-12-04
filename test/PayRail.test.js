@@ -90,3 +90,71 @@ describe("PayRail", function () {
     expect(inv.expiresAt - inv.createdAt).to.equal(30 * DAY);
   });
 });
+
+describe("PayRail payee labels", function () {
+  let rail, merchant, payer, other;
+
+  beforeEach(async function () {
+    [merchant, payer, other] = await ethers.getSigners();
+    const Mock = await ethers.getContractFactory("MockTUSD8");
+    const token = await Mock.deploy();
+    const Rail = await ethers.getContractFactory("PayRail");
+    rail = await Rail.deploy(await token.getAddress());
+  });
+
+  it("registers a label and resolves it in both directions, with an event", async function () {
+    await expect(rail.connect(merchant).setPayeeLabel("acme-shop"))
+      .to.emit(rail, "PayeeLabelSet")
+      .withArgs(merchant.address, "acme-shop");
+    expect(await rail.resolvePayee("acme-shop")).to.equal(merchant.address);
+    expect(await rail.labelOf(merchant.address)).to.equal("acme-shop");
+    expect(await rail.resolvePayee("nobody")).to.equal(ethers.ZeroAddress);
+    expect(await rail.labelOf(other.address)).to.equal("");
+  });
+
+  it("only the address itself can set its own label", async function () {
+    await rail.connect(merchant).setPayeeLabel("acme-shop");
+    // `other` setting a label only affects `other`, never the merchant.
+    await rail.connect(other).setPayeeLabel("other-shop");
+    expect(await rail.labelOf(merchant.address)).to.equal("acme-shop");
+    expect(await rail.labelOf(other.address)).to.equal("other-shop");
+    expect(await rail.resolvePayee("acme-shop")).to.equal(merchant.address);
+  });
+
+  it("rejects a label someone else already holds", async function () {
+    await rail.connect(merchant).setPayeeLabel("acme-shop");
+    await expect(rail.connect(other).setPayeeLabel("acme-shop"))
+      .to.be.revertedWithCustomError(rail, "LabelTaken")
+      .withArgs("acme-shop");
+  });
+
+  it("replacing your own label frees the old one", async function () {
+    await rail.connect(merchant).setPayeeLabel("acme-shop");
+    await rail.connect(merchant).setPayeeLabel("acme-v2");
+    expect(await rail.resolvePayee("acme-shop")).to.equal(ethers.ZeroAddress);
+    expect(await rail.resolvePayee("acme-v2")).to.equal(merchant.address);
+    expect(await rail.labelOf(merchant.address)).to.equal("acme-v2");
+    // the freed label can now be claimed by someone else
+    await rail.connect(other).setPayeeLabel("acme-shop");
+    expect(await rail.resolvePayee("acme-shop")).to.equal(other.address);
+  });
+
+  it("an empty label clears your registration", async function () {
+    await rail.connect(merchant).setPayeeLabel("acme-shop");
+    await expect(rail.connect(merchant).setPayeeLabel(""))
+      .to.emit(rail, "PayeeLabelSet")
+      .withArgs(merchant.address, "");
+    expect(await rail.resolvePayee("acme-shop")).to.equal(ethers.ZeroAddress);
+    expect(await rail.labelOf(merchant.address)).to.equal("");
+  });
+
+  it("rejects labels longer than 32 bytes", async function () {
+    const long = "a".repeat(33);
+    await expect(rail.connect(merchant).setPayeeLabel(long))
+      .to.be.revertedWithCustomError(rail, "LabelTooLong")
+      .withArgs(33);
+    // exactly 32 bytes is fine
+    await rail.connect(merchant).setPayeeLabel("a".repeat(32));
+    expect(await rail.labelOf(merchant.address)).to.equal("a".repeat(32));
+  });
+});

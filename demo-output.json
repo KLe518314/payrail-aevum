@@ -1,8 +1,10 @@
 {
-  "payRail": "0x900c543Ac23DB9Ce34929C9F81cbC0f563692DF9",
-  "merchant": "0xa4f8E598ac4f51b12Bb845097dEa333701395439",
-  "payer": "0x22aE8f987EBCE0ecb7C2a61661872648B37ebECB",
-  "invoiceId": 3,
-  "paidTx": "0xb6359db0238bac9a8b07d70e2edb005d5e83689943bfe2cebf629f2b67118442",
-  "explorerTx": "https://explorer-test.qday.info/tx/0xb6359db0238bac9a8b07d70e2edb005d5e83689943bfe2cebf629f2b67118442"
+  "payRail": "0x9545490B2aa66fcb5449a96365D42e0b6774c417",
+  "merchant": "0x5d4A3c5437eA0de60532B347C9e5e25793706E57",
+  "payer": "0x7D3117cAeDf3039b389797A73153C5Df950e405C",
+  "label": "demo-merchant",
+  "labelResolved": "0x5d4A3c5437eA0de60532B347C9e5e25793706E57",
+  "invoiceId": 1,
+  "paidTx": "0x748c171edb01ddf9e65d6b69bb84015821f323ea911fc2510c85364cb1e1c959",
+  "explorerTx": "https://explorer-test.qday.info/tx/0x748c171edb01ddf9e65d6b69bb84015821f323ea911fc2510c85364cb1e1c959"
 }

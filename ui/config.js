@@ -5,5 +5,5 @@ window.PAYRAIL_CONFIG = {
   rpc: "https://rpc-test.qday.info",
   explorer: "https://explorer-test.qday.info",
   tusd8: "0x456569838f1d43009A91ebA4263147Afd7233483",
-  payRail: "0x900c543Ac23DB9Ce34929C9F81cbC0f563692DF9"
+  payRail: "0x9545490B2aa66fcb5449a96365D42e0b6774c417"
 };

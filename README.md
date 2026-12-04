@@ -39,8 +39,14 @@ payer    ──approve(PayRail, 25 tUSD8) ──pay(invoiceId)──────
 | Explorer | https://explorer-test.qday.info |
 | tUSD8 | `0x456569838f1d43009A91ebA4263147Afd7233483` (6 decimals) |
 | Faucet | https://faucet.qday.info (tQDAY gas + tUSD8) |
-| PayRail | [`0x900c543Ac23DB9Ce34929C9F81cbC0f563692DF9`](https://explorer-test.qday.info/address/0x900c543Ac23DB9Ce34929C9F81cbC0f563692DF9#code) (source verified, Solidity 0.8.20) |
-| Deployment tx | [`0xcb3a0896891399af6f86cf635063230dd772cb8da699d1ef6327d2021e8c4717`](https://explorer-test.qday.info/tx/0xcb3a0896891399af6f86cf635063230dd772cb8da699d1ef6327d2021e8c4717) (2026-11-17; full record in [`deployments/aevum.json`](deployments/aevum.json)) |
+| PayRail | [`0x9545490B2aa66fcb5449a96365D42e0b6774c417`](https://explorer-test.qday.info/address/0x9545490B2aa66fcb5449a96365D42e0b6774c417#code) (source verified, Solidity 0.8.20) |
+| Deployment tx | [`0x413fb425677e0485ec02785af3c8be708d8d8b409e0261ab52505dd4356e91a4`](https://explorer-test.qday.info/tx/0x413fb425677e0485ec02785af3c8be708d8d8b409e0261ab52505dd4356e91a4) (2026-12-04; full record in [`deployments/aevum.json`](deployments/aevum.json)) |
+
+## Payee labels (Confirmation of Payee)
+
+A payee can register a short human-readable label for their own address with `setPayeeLabel("acme-shop")` (max 32 bytes); anyone can resolve it with `resolvePayee("acme-shop")` or look up an address's label with `labelOf(address)`. Only the address itself can set its own label, and labels are unique — so a payer can confirm who they are paying before signing, and nobody can claim or spoof someone else's name. Setting an empty label clears it. The demo registers the label `demo-merchant` on-chain before invoicing.
+
+This is a plain on-chain name-to-address mapping in the PayRail contract — a stand-in for confirmation of payee while no identity registry is open to builders in this challenge. It is not an ERC-8004 registration, and it involves no post-quantum signatures.
 
 ## Post-quantum posture
 

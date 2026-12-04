@@ -9,10 +9,16 @@ import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 /// @notice A merchant (or an agent acting for one) creates an invoice denominated
 ///         in tUSD8. Any payer settles it with one call. Payers can pre-authorise a
 ///         per-merchant spending cap so an autonomous agent can pay invoices up to
-///         a limit — and revoke it instantly. No admin, no fees, no custody:
-///         tUSD8 moves straight from payer to payee, and every step emits an
-///         on-chain receipt for auditing.
+///         a limit — and revoke it instantly. Payees can also register a short
+///         human-readable label for their address (an on-chain name-to-address
+///         mapping, so a payer can confirm who they are paying before signing).
+///         No admin, no fees, no custody: tUSD8 moves straight from payer to
+///         payee, and every step emits an on-chain receipt for auditing.
 /// @dev Built for the Aevum Builder Challenge #1 (DoraHacks). Testnet only.
+/// @dev Payee labels are a plain mapping in this contract — a stand-in for
+///      confirmation of payee while no identity registry is open to builders
+///      in this challenge. They are not an identity-registry registration
+///      and involve no post-quantum signatures.
 contract PayRail is ReentrancyGuard {
     using SafeERC20 for IERC20;
 
@@ -50,6 +56,15 @@ contract PayRail is ReentrancyGuard {
     // payer => payee => cap
     mapping(address => mapping(address => SpendCap)) public spendCaps;
 
+    // Payee labels: a plain on-chain name-to-address mapping so a payer can
+    // confirm who they are paying before signing. One label per address,
+    // one address per label; only the address itself can set its label.
+    // This is a stand-in for confirmation of payee — it is not an
+    // identity-registry registration and involves no post-quantum signatures.
+    mapping(string => address) private _labelToAddress;
+    mapping(address => string) private _addressToLabel;
+    uint256 public constant MAX_LABEL_LENGTH = 32;
+
     event InvoiceCreated(
         uint256 indexed id,
         address indexed payee,
@@ -78,6 +93,7 @@ contract PayRail is ReentrancyGuard {
         uint256 amount,
         uint256 remaining
     );
+    event PayeeLabelSet(address indexed payee, string label);
 
     error InvoiceNotOpen(uint256 id);
     error InvoiceExpired(uint256 id);
@@ -86,6 +102,8 @@ contract PayRail is ReentrancyGuard {
     error ZeroAddress();
     error CapExceeded(uint256 amount, uint256 remaining);
     error CapExpired(address payee);
+    error LabelTaken(string label);
+    error LabelTooLong(uint256 length);
 
     constructor(address token_) {
         if (token_ == address(0)) revert ZeroAddress();
@@ -154,6 +172,45 @@ contract PayRail is ReentrancyGuard {
         sc.active = false;
         sc.cap = 0;
         emit SpendCapRevoked(msg.sender, payee);
+    }
+
+    /// @notice Register (or change) a short human-readable label for your own
+    ///         address, so payers can confirm who they are paying before
+    ///         signing — confirmation of payee. Only your own label can be
+    ///         set, so nobody can claim or spoof someone else's name. Labels
+    ///         are unique: setting a label someone else holds reverts.
+    ///         Setting an empty label clears your label. Max 32 bytes.
+    /// @param label The label to register, e.g. "acme-shop".
+    function setPayeeLabel(string calldata label) external {
+        uint256 len = bytes(label).length;
+        if (len > MAX_LABEL_LENGTH) revert LabelTooLong(len);
+
+        // Free the caller's previous label, if any.
+        string memory old = _addressToLabel[msg.sender];
+        if (bytes(old).length != 0) {
+            delete _labelToAddress[old];
+        }
+
+        if (len != 0) {
+            address existing = _labelToAddress[label];
+            if (existing != address(0) && existing != msg.sender) {
+                revert LabelTaken(label);
+            }
+            _labelToAddress[label] = msg.sender;
+        }
+
+        _addressToLabel[msg.sender] = label;
+        emit PayeeLabelSet(msg.sender, label);
+    }
+
+    /// @notice Resolve a payee label to its address (address(0) if unregistered).
+    function resolvePayee(string calldata label) external view returns (address) {
+        return _labelToAddress[label];
+    }
+
+    /// @notice The label registered for an address ("" if none).
+    function labelOf(address payee) external view returns (string memory) {
+        return _addressToLabel[payee];
     }
 
     /// @notice Pay an open invoice in full. Pulls `amount` tUSD8 from the

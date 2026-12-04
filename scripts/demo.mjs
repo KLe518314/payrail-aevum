@@ -2,10 +2,12 @@
 // Usage: node scripts/demo.mjs
 // Needs deployments/aevum.json (from deploy) and a faucet-funded deployer:
 //   - tQDAY for gas, and tUSD8 to fund the demo payer.
-// Flow: payer sets a 0.5 tUSD8 spend cap for the merchant -> merchant invoices
-// 0.25 tUSD8 -> payer approves + pays -> receipt on-chain. Then a second 0.4 tUSD8
-// invoice is shown to exceed the remaining cap (reverts as designed).
-// (Scaled to the 1 tUSD8 left in the deployer after the interrupted run.)
+// Flow: merchant registers a payee label -> payer confirms the label resolves
+// to the merchant -> payer sets a 0.15 tUSD8 spend cap for the merchant ->
+// merchant invoices 0.05 tUSD8 -> payer approves + pays -> receipt on-chain.
+// Then a second 0.12 tUSD8 invoice is shown to exceed the remaining cap
+// (reverts as designed).
+// (Scaled to the 0.2 tUSD8 left in the deployer; amounts are arbitrary.)
 import { ethers } from "ethers";
 import fs from "fs";
 
@@ -45,35 +47,48 @@ const payer = ethers.Wallet.createRandom().connect(provider);
 say(`merchant: ${merchant.address}`);
 say(`payer:    ${payer.address}`);
 
-// 1. Fund both with a little gas, payer with 0.8 tUSD8 (from the deployer)
+// 1. Fund both with a little gas, payer with 0.2 tUSD8 (from the deployer)
 const deployerTusd8 = await tusd8.balanceOf(deployerAddr);
 say(`deployer tUSD8: ${ethers.formatUnits(deployerTusd8, 6)}`);
-if (deployerTusd8 < T(0.8)) {
-  say("STOP: deployer needs >= 0.8 tUSD8. Claim tUSD8 at https://faucet.qday.info first.");
+if (deployerTusd8 < T(0.2)) {
+  say("STOP: deployer needs >= 0.2 tUSD8. Claim tUSD8 at https://faucet.qday.info first.");
   process.exit(1);
 }
 for (const w of [merchant, payer]) {
   const tx = await deployer.sendTransaction({ to: w.address, value: ethers.parseEther("0.01") });
   await tx.wait();
 }
-let tx = await tusd8.connect(deployer).transfer(payer.address, T(0.8));
+let tx = await tusd8.connect(deployer).transfer(payer.address, T(0.2));
 await tx.wait();
-say(`payer funded with 0.8 tUSD8 (tx ${tx.hash})`);
+say(`payer funded with 0.2 tUSD8 (tx ${tx.hash})`);
 
-// 2. Payer sets a 0.5 tUSD8 spend cap for this merchant (agent control)
-tx = await rail.connect(payer).setSpendCap(merchant.address, T(0.5), 0);
+// 1b. Merchant registers a payee label; payer confirms it resolves to the merchant
+const LABEL = "demo-merchant";
+tx = await rail.connect(merchant).setPayeeLabel(LABEL);
 await tx.wait();
-say(`spend cap set: payer allows merchant up to 0.5 tUSD8 (tx ${tx.hash})`);
+say(`payee label registered: "${LABEL}" -> ${merchant.address} (tx ${tx.hash})`);
+const resolved = await rail.resolvePayee(LABEL);
+say(`  resolvePayee("${LABEL}") = ${resolved}`);
+if (resolved.toLowerCase() !== merchant.address.toLowerCase()) {
+  say("ERROR: label did not resolve to the merchant");
+  process.exit(1);
+}
+say(`  labelOf(merchant) = "${await rail.labelOf(merchant.address)}"`);
 
-// 3. Merchant creates a 0.25 tUSD8 invoice
-tx = await rail.connect(merchant).createInvoice(merchant.address, T(0.25), "Demo invoice — API credits", 7 * 24 * 3600);
+// 2. Payer sets a 0.15 tUSD8 spend cap for this merchant (agent control)
+tx = await rail.connect(payer).setSpendCap(merchant.address, T(0.15), 0);
+await tx.wait();
+say(`spend cap set: payer allows merchant up to 0.15 tUSD8 (tx ${tx.hash})`);
+
+// 3. Merchant creates a 0.05 tUSD8 invoice
+tx = await rail.connect(merchant).createInvoice(merchant.address, T(0.05), "Demo invoice — API credits", 7 * 24 * 3600);
 const rc = await tx.wait();
 const created = rc.logs.map((l) => { try { return rail.interface.parseLog(l); } catch { return null; } }).find((e) => e && e.name === "InvoiceCreated");
 const invoiceId = created.args.id;
-say(`invoice #${invoiceId} created: 0.25 tUSD8, memo "Demo invoice — API credits" (tx ${tx.hash})`);
+say(`invoice #${invoiceId} created: 0.05 tUSD8, memo "Demo invoice — API credits" (tx ${tx.hash})`);
 
 // 4. Payer approves PayRail and pays
-tx = await tusd8.connect(payer).approve(dep.payRail, T(0.8));
+tx = await tusd8.connect(payer).approve(dep.payRail, T(0.2));
 await tx.wait();
 tx = await rail.connect(payer).pay(invoiceId);
 const paidRc = await tx.wait();
@@ -86,8 +101,8 @@ say(`  receipt: id=${inv.id} payer=${inv.payer} payee=${inv.payee} amount=${ethe
 say(`  merchant tUSD8 now: ${ethers.formatUnits(await tusd8.balanceOf(merchant.address), 6)}`);
 say(`  payer remaining cap: ${ethers.formatUnits(await rail.remainingCap(payer.address, merchant.address), 6)} tUSD8`);
 
-// 5. Edge case: a 0.4 tUSD8 invoice exceeds the remaining 0.25 tUSD8 cap -> reverts
-tx = await rail.connect(merchant).createInvoice(merchant.address, T(0.4), "Second invoice — over cap", 7 * 24 * 3600);
+// 5. Edge case: a 0.12 tUSD8 invoice exceeds the remaining 0.10 tUSD8 cap -> reverts
+tx = await rail.connect(merchant).createInvoice(merchant.address, T(0.12), "Second invoice — over cap", 7 * 24 * 3600);
 await tx.wait();
 const id2 = await rail.invoiceCount();
 try {
@@ -110,6 +125,8 @@ fs.writeFileSync(
       payRail: dep.payRail,
       merchant: merchant.address,
       payer: payer.address,
+      label: LABEL,
+      labelResolved: resolved,
       invoiceId: Number(invoiceId),
       paidTx: paidTxHash,
       explorerTx: txLink(paidTxHash),
