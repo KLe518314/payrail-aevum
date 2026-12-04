@@ -42,6 +42,12 @@ payer    ──approve(PayRail, 25 tUSD8) ──pay(invoiceId)──────
 | PayRail | [`0x900c543Ac23DB9Ce34929C9F81cbC0f563692DF9`](https://explorer-test.qday.info/address/0x900c543Ac23DB9Ce34929C9F81cbC0f563692DF9#code) (source verified, Solidity 0.8.20) |
 | Deployment tx | [`0xcb3a0896891399af6f86cf635063230dd772cb8da699d1ef6327d2021e8c4717`](https://explorer-test.qday.info/tx/0xcb3a0896891399af6f86cf635063230dd772cb8da699d1ef6327d2021e8c4717) (2026-11-17; full record in [`deployments/aevum.json`](deployments/aevum.json)) |
 
+## Post-quantum posture
+
+PayRail settles on QDay Aevum. The chain's post-quantum account layer (ML-DSA-65, NIST FIPS 204) ships in Phase 2 — testnet 2027 Q2, mainnet 2027 Q4, per the QDay Wiki — so today (Phase 1) accounts on Aevum are ECDSA, and QDay's ERC-8004 identity registry is still in internal testing and not open to challenge builders (starter kit docs). PayRail therefore claims no PQC signatures and no ERC-8004 registration.
+
+What it does instead: every invoice, spending cap, and payment receipt is enforced and recorded on-chain on Aevum, and the whole flow is keyed by address — payee, payer, cap, receipt. Nothing in the flow depends on the signature scheme, only on the address, so when PQ accounts ship, merchant and payer identities can move to ML-DSA-65 accounts without changing the invoice, cap, or receipt model.
+
 ## Run it
 
 ```bash
